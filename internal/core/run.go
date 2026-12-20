@@ -968,7 +968,7 @@ func (r *run) discover(ctx context.Context) error {
 			event.ArgRole:      priv.Role,
 			event.ArgDatabase:  sourceRef.Database,
 			event.ArgCount:     strconv.Itoa(len(priv.Writable)),
-			event.ArgStatement: readOnlyRoleStatement(sourceRef),
+			event.ArgStatement: readOnlyRoleStatement(sourceRef, priv.Schemas),
 		})
 	}
 

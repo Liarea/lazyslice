@@ -387,6 +387,11 @@ func (s *Source) Privileges(ctx context.Context) (pipeline.RolePrivileges, error
 		if !readable {
 			priv.Unreadable = append(priv.Unreadable, t)
 		}
+		// Rows arrive ordered by schema, so a schema differs from the last
+		// one appended exactly when it is new.
+		if n := len(priv.Schemas); n == 0 || priv.Schemas[n-1] != t.Schema {
+			priv.Schemas = append(priv.Schemas, t.Schema)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return priv, fmt.Errorf("pg: reading table privileges on the source: %w", err)
