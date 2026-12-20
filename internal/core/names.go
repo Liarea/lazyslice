@@ -322,16 +322,27 @@ func joinTableRefs(tables []ref.TableRef) string {
 // readOnlyRoleStatement is the block ARCHITECTURE.md section 9 prints as the
 // loudest lines in the header when the source role can write: the statements
 // that create a read-only role, with this database's own names substituted.
+// schemas are the source's schemas that hold tables; a role granted only
+// public cannot read a table anywhere else, and the run it was recommended
+// for would stop at plan on the first one. No schemas falls back to public.
 //
 // It is rendered from identifiers here rather than linked to a document,
 // because "ends in a command, not a doc link" is the rule that section cites
 // (research/SQLIT_STUDY.md section 5.5 Scenario C).
-func readOnlyRoleStatement(r dsn.Ref) string {
+func readOnlyRoleStatement(r dsn.Ref, schemas []string) string {
 	db := quoteIdent(r.Database)
+	quoted := make([]string, 0, len(schemas))
+	for _, s := range schemas {
+		quoted = append(quoted, quoteIdent(s))
+	}
+	if len(quoted) == 0 {
+		quoted = append(quoted, "public")
+	}
+	ns := strings.Join(quoted, ", ")
 	return "CREATE ROLE lazyslice_ro LOGIN PASSWORD '…'; " +
 		"GRANT CONNECT ON DATABASE " + db + " TO lazyslice_ro; " +
-		"GRANT USAGE ON SCHEMA public TO lazyslice_ro; " +
-		"GRANT SELECT ON ALL TABLES IN SCHEMA public TO lazyslice_ro; " +
+		"GRANT USAGE ON SCHEMA " + ns + " TO lazyslice_ro; " +
+		"GRANT SELECT ON ALL TABLES IN SCHEMA " + ns + " TO lazyslice_ro; " +
 		// T-0241 (round-4 red team): without this grant, the cluster identity
 		// ARCHITECTURE.md section 9 rule 1 falls back to under this role
 		// degrades exactly the way the standby/primary shape needs it not

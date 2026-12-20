@@ -79,7 +79,7 @@ func TestAsStopRedactsAnUnclaimedErrorsMessage(t *testing.T) {
 // postmaster start time and nothing else" under the role this statement
 // creates — is reintroduced by the very block that is supposed to close it.
 func TestReadOnlyRoleStatementGrantsPgControlSystem(t *testing.T) {
-	stmt := readOnlyRoleStatement(dsn.Ref{Database: "shop"})
+	stmt := readOnlyRoleStatement(dsn.Ref{Database: "shop"}, []string{"public"})
 	const want = "GRANT EXECUTE ON FUNCTION pg_control_system() TO lazyslice_ro;"
 	if !strings.Contains(stmt, want) {
 		t.Errorf("readOnlyRoleStatement = %q, want it to contain %q", stmt, want)
@@ -96,6 +96,26 @@ func TestReadOnlyRoleStatementGrantsPgControlSystem(t *testing.T) {
 		if !strings.Contains(stmt, must) {
 			t.Errorf("readOnlyRoleStatement = %q, missing %q", stmt, must)
 		}
+	}
+}
+
+// A source whose tables live outside public gets a role that can read them:
+// the statement grants every schema the privilege read saw, quoted where a
+// bare name would fold, and still grants public when no schema was seen.
+func TestReadOnlyRoleStatementGrantsEverySchemaWithTables(t *testing.T) {
+	stmt := readOnlyRoleStatement(dsn.Ref{Database: "shop"}, []string{"Billing", "app", "public"})
+	for _, must := range []string{
+		`GRANT USAGE ON SCHEMA "Billing", app, public TO lazyslice_ro;`,
+		`GRANT SELECT ON ALL TABLES IN SCHEMA "Billing", app, public TO lazyslice_ro;`,
+	} {
+		if !strings.Contains(stmt, must) {
+			t.Errorf("readOnlyRoleStatement = %q, missing %q", stmt, must)
+		}
+	}
+
+	stmt = readOnlyRoleStatement(dsn.Ref{Database: "shop"}, nil)
+	if !strings.Contains(stmt, "GRANT USAGE ON SCHEMA public TO lazyslice_ro;") {
+		t.Errorf("readOnlyRoleStatement with no schemas = %q, want it to grant public", stmt)
 	}
 }
 

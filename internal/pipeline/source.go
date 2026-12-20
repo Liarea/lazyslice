@@ -30,6 +30,10 @@ type RolePrivileges struct {
 	// section 3.6 to them and asks the catalog nothing of its own. Extract never
 	// consumes them, because by then the question is already settled.
 	Unreadable []TableRef
+	// Schemas lists, sorted, every schema holding a table the role was asked
+	// about, readable or not: the schemas a read-only role for this source
+	// needs USAGE and SELECT on.
+	Schemas []string
 }
 
 // Source is the read side. Every transaction it opens is REPEATABLE READ READ
